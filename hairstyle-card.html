@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ヘアスタイル伝言カード</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --brown: #6b4c35;
+    --brown-light: #a07858;
+    --ink: #2e2118;
+    --ink2: #6b5a4e;
+    --bg: #f9f5f0;
+    --bg2: #f2ece4;
+    --card: #ffffff;
+    --border: #e4d9ce;
+    --muted: #b0a098;
+    --radius: 16px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== EDIT MODE ===== */
+  #edit-mode {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding-bottom: 110px;
+  }
+
+  /* Header */
+  .app-header {
+    background: var(--brown);
+    color: white;
+    padding: 26px 20px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .app-header-inner {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .app-header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .app-header p {
+    font-size: 12px;
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 0.04em;
+    margin-top: 6px;
+  }
+
+  /* Sections */
+  .section {
+    margin: 20px 16px 0;
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--brown-light);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+  }
+
+  /* Image Upload */
+  .image-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .image-slot {
+    aspect-ratio: 1;
+    border-radius: var(--radius);
+    background: var(--card);
+    border: 2px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+    box-shadow: 0 1px 4px rgba(107,76,53,0.06);
+  }
+  .image-slot:active { opacity: 0.6; }
+  .image-slot.has-image { border-style: solid; border-color: var(--brown); }
+  .image-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .image-slot .add-icon {
+    font-size: 24px;
+    color: var(--border);
+    line-height: 1;
+    font-weight: 300;
+  }
+  .image-slot .remove-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(46,33,24,0.6);
+    color: white;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  input[type="file"] { display: none; }
+
+  /* Check groups */
+  .check-group {
+    margin-bottom: 18px;
+  }
+  .check-group-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink2);
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+  .check-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .check-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 9px 18px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    font-size: 14px;
+    color: var(--ink2);
+    cursor: pointer;
+    transition: all 0.18s;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    letter-spacing: 0.02em;
+    box-shadow: 0 1px 3px rgba(107,76,53,0.06);
+  }
+  .check-chip.selected,
+  .check-chip.multi.selected {
+    background: var(--brown);
+    border-color: var(--brown);
+    color: white;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(107,76,53,0.25);
+  }
+
+  /* Sliders */
+  .slider-row {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    border: 1.5px solid var(--border);
+    box-shadow: 0 1px 4px rgba(107,76,53,0.06);
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .slider-title { font-size: 12px; color: var(--ink2); }
+  .slider-value {
+    font-size: 13px;
+    color: var(--brown);
+    font-weight: 700;
+    min-width: 50px;
+    text-align: right;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--brown) 0%, var(--brown) var(--val, 50%), var(--border) var(--val, 50%));
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--brown);
+    box-shadow: 0 1px 4px rgba(107,76,53,0.35);
+    cursor: pointer;
+  }
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+  }
+  .slider-labels span:nth-child(2) { text-align: center; }
+
+  /* Textarea */
+  textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    padding: 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--ink);
+    resize: none;
+    outline: none;
+    line-height: 1.7;
+    transition: border-color 0.2s;
+    box-shadow: 0 1px 4px rgba(107,76,53,0.06);
+  }
+  textarea:focus { border-color: var(--brown); }
+  textarea::placeholder { color: #d0c4bc; }
+
+  /* Bottom CTA */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 16px 34px;
+    background: linear-gradient(to top, var(--bg) 65%, transparent);
+    z-index: 20;
+  }
+  .cta-btn {
+    width: 100%;
+    padding: 17px;
+    border-radius: var(--radius);
+    background: var(--brown);
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.12em;
+    transition: opacity 0.15s;
+    box-shadow: 0 4px 16px rgba(107,76,53,0.3);
+  }
+  .cta-btn:active { opacity: 0.78; }
+
+  /* Sub-options */
+  .sub-option {
+    margin-top: 10px;
+    background: var(--bg2);
+    border-radius: var(--radius);
+    padding: 14px;
+    border: 1.5px solid var(--border);
+  }
+  .sub-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--brown-light);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* Color chart (unused but kept) */
+  .color-img-slot {
+    width: 72px;
+    height: 72px;
+    margin-top: 6px;
+  }
+
+  /* ===== SHOW MODE ===== */
+  #show-mode {
+    display: none;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: #2a1a0f;
+  }
+
+  .show-header {
+    padding: 26px 20px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+    background: #321e12;
+  }
+  .show-header-title {
+    color: rgba(255,255,255,0.88);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .back-btn {
+    color: rgba(255,255,255,0.38);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 4px 0;
+    letter-spacing: 0.04em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .show-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 16px 36px;
+  }
+
+  /* Images in show mode */
+  .show-images {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .show-images.count-1 .show-img-wrap { flex: 1; aspect-ratio: 4/3; }
+  .show-images.count-2 .show-img-wrap { flex: 1; aspect-ratio: 1; }
+  .show-images.count-3 .show-img-wrap { flex: 1; aspect-ratio: 3/4; }
+  .show-images.count-4 .show-img-wrap,
+  .show-images.count-5 .show-img-wrap,
+  .show-images.count-6 .show-img-wrap { flex: 0 0 calc(33.33% - 4px); aspect-ratio: 1; }
+  .show-img-wrap {
+    border-radius: 12px;
+    overflow: hidden;
+    background: #3a2818;
+    flex-shrink: 0;
+  }
+  .show-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Show cards */
+  .show-card {
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid rgba(255,255,255,0.1);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .show-card-title {
+    font-size: 11px;
+    color: var(--brown-light);
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .show-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .show-chip {
+    border: 1.5px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.88);
+    border-radius: 100px;
+    padding: 8px 17px;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    background: rgba(255,255,255,0.04);
+  }
+  .show-comment {
+    font-size: 16px;
+    color: rgba(255,255,255,0.8);
+    line-height: 1.9;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .show-detail {
+    margin-top: 10px;
+    font-size: 15px;
+    color: rgba(255,255,255,0.45);
+    line-height: 1.9;
+  }
+  .show-detail span {
+    color: rgba(255,255,255,0.85);
+    font-weight: 600;
+  }
+
+  /* ---- Save button ---- */
+  .save-btn {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 5px 14px;
+    border-radius: 100px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s;
+  }
+  .save-btn:active { background: rgba(255,255,255,0.25); }
+
+  /* ---- Toast ---- */
+  #toast {
+    position: fixed;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--ink);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 22px;
+    border-radius: 100px;
+    opacity: 0;
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    z-index: 100;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== EDIT MODE ========== -->
+<div id="edit-mode">
+  <div class="app-header">
+    <div class="app-header-inner">
+      <h1>Hair Style Card</h1>
+      <button class="save-btn" onclick="saveSettings()">保存</button>
+    </div>
+    <p>理想のスタイルをスタイリストさんに伝えよう</p>
+  </div>
+  <div id="toast"></div>
+
+  <!-- 参考画像 -->
+  <div class="section">
+    <div class="section-label">参考画像</div>
+    <div class="image-grid">
+      <div class="image-slot" id="slot-0" onclick="triggerUpload(0)">
+        <div class="add-icon">+</div>
+        <input type="file" id="file-0" accept="image/*" onchange="handleImage(event,0)">
+      </div>
+      <div class="image-slot" id="slot-1" onclick="triggerUpload(1)">
+        <div class="add-icon">+</div>
+        <input type="file" id="file-1" accept="image/*" onchange="handleImage(event,1)">
+      </div>
+      <div class="image-slot" id="slot-2" onclick="triggerUpload(2)">
+        <div class="add-icon">+</div>
+        <input type="file" id="file-2" accept="image/*" onchange="handleImage(event,2)">
+      </div>
+    </div>
+    <div id="extra-slots" style="display:none;">
+      <div class="image-grid" style="margin-top:8px;">
+        <div class="image-slot" id="slot-3" onclick="triggerUpload(3)">
+          <div class="add-icon">+</div>
+          <input type="file" id="file-3" accept="image/*" onchange="handleImage(event,3)">
+        </div>
+        <div class="image-slot" id="slot-4" onclick="triggerUpload(4)">
+          <div class="add-icon">+</div>
+          <input type="file" id="file-4" accept="image/*" onchange="handleImage(event,4)">
+        </div>
+        <div class="image-slot" id="slot-5" onclick="triggerUpload(5)">
+          <div class="add-icon">+</div>
+          <input type="file" id="file-5" accept="image/*" onchange="handleImage(event,5)">
+        </div>
+      </div>
+    </div>
+    <button id="expand-images-btn" onclick="toggleExtraSlots()" style="margin-top:10px; background:none; border:1.5px dashed var(--border); border-radius:100px; color:var(--muted); font-size:12px; letter-spacing:0.06em; padding:6px 16px; cursor:pointer; width:100%;">＋ 3枚追加</button>
+  </div>
+
+  <!-- スタイルの要望 -->
+  <div class="section">
+    <div class="section-label">スタイルの要望</div>
+
+    <!-- 前髪 -->
+    <div class="check-group">
+      <div class="check-group-title">前髪</div>
+      <div class="check-row" id="group-bang">
+        <div class="check-chip" data-group="bang" data-val="眉上" onclick="toggleChip(this)">眉上</div>
+        <div class="check-chip" data-group="bang" data-val="眉中" onclick="toggleChip(this)">眉中</div>
+        <div class="check-chip" data-group="bang" data-val="眉下" onclick="toggleChip(this)">眉下</div>
+        <div class="check-chip" data-group="bang" data-val="目下" onclick="toggleChip(this)">目下</div>
+        <div class="check-chip" data-group="bang" data-val="画像を参照" onclick="toggleChip(this)">画像を参照</div>
+      </div>
+    </div>
+
+    <!-- サイド -->
+    <div class="check-group">
+      <div class="check-group-title">サイド</div>
+      <div class="check-row">
+        <div class="check-chip" data-group="side" data-val="ハサミでカット" onclick="toggleSideBack('side','hasami',this)">ハサミでカット</div>
+        <div class="check-chip" data-group="side" data-val="バリカンで刈り上げ" onclick="toggleSideBack('side','barican',this)">バリカンで刈り上げ</div>
+        <div class="check-chip" data-group="side" data-val="ツーブロック" onclick="toggleSideBack('side','two',this)">ツーブロック</div>
+        <div class="check-chip" data-group="side" data-val="画像を参照" onclick="toggleSideBack('side','img',this)">画像を参照</div>
+      </div>
+      <div id="sub-side-hasami" class="sub-option" style="display:none;">
+        <div class="sub-title">サイドの長さ</div>
+        <div class="check-row">
+          <div class="check-chip" data-group="side-len" data-val="耳にかからないくらい" onclick="toggleChip(this)">耳にかからないくらい</div>
+          <div class="check-chip" data-group="side-len" data-val="耳に少しかかるくらい" onclick="toggleChip(this)">耳に少しかかるくらい</div>
+          <div class="check-chip" data-group="side-len" data-val="耳半分" onclick="toggleChip(this)">耳半分</div>
+          <div class="check-chip" data-group="side-len" data-val="耳下" onclick="toggleChip(this)">耳下</div>
+        </div>
+      </div>
+      <div id="sub-side-barican" class="sub-option" style="display:none;">
+        <div class="sub-title">バリカンの長さ</div>
+        <div class="slider-row" style="background:transparent;padding:0;margin:0;border:none;">
+          <div class="slider-header">
+            <div class="slider-title"></div>
+            <div class="slider-value"><span id="side-barican-mm">6</span>mm</div>
+          </div>
+          <input type="range" id="slider-side-barican" min="1" max="12" value="6" step="1" oninput="updateMmSlider(this,'side-barican-mm')">
+          <div class="slider-labels"><span>1mm</span><span>6mm</span><span>12mm</span></div>
+        </div>
+      </div>
+      <div id="sub-side-two" class="sub-option" style="display:none;">
+        <div class="sub-title">ツーブロックの長さ</div>
+        <div class="slider-row" style="background:transparent;padding:0;margin:0;border:none;">
+          <div class="slider-header">
+            <div class="slider-title"></div>
+            <div class="slider-value"><span id="side-two-mm">6</span>mm</div>
+          </div>
+          <input type="range" id="slider-side-two" min="1" max="12" value="6" step="1" oninput="updateMmSlider(this,'side-two-mm')">
+          <div class="slider-labels"><span>1mm</span><span>6mm</span><span>12mm</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- バック -->
+    <div class="check-group">
+      <div class="check-group-title">バック</div>
+      <div class="check-row">
+        <div class="check-chip" data-group="back" data-val="ハサミでカット" onclick="toggleSideBack('back','hasami',this)">ハサミでカット</div>
+        <div class="check-chip" data-group="back" data-val="バリカンで刈り上げ" onclick="toggleSideBack('back','barican',this)">バリカンで刈り上げ</div>
+        <div class="check-chip" data-group="back" data-val="ツーブロック" onclick="toggleSideBack('back','two',this)">ツーブロック</div>
+        <div class="check-chip" data-group="back" data-val="画像を参照" onclick="toggleSideBack('back','img',this)">画像を参照</div>
+      </div>
+      <div id="sub-back-hasami" class="sub-option" style="display:none;">
+        <div class="sub-title">バックの長さ</div>
+        <div class="check-row">
+          <div class="check-chip" data-group="back-len" data-val="耳にかからないくらい" onclick="toggleChip(this)">耳にかからないくらい</div>
+          <div class="check-chip" data-group="back-len" data-val="耳に少しかかるくらい" onclick="toggleChip(this)">耳に少しかかるくらい</div>
+          <div class="check-chip" data-group="back-len" data-val="耳半分" onclick="toggleChip(this)">耳半分</div>
+          <div class="check-chip" data-group="back-len" data-val="耳下" onclick="toggleChip(this)">耳下</div>
+        </div>
+      </div>
+      <div id="sub-back-barican" class="sub-option" style="display:none;">
+        <div class="sub-title">バリカンの長さ</div>
+        <div class="slider-row" style="background:transparent;padding:0;margin:0;border:none;">
+          <div class="slider-header">
+            <div class="slider-title"></div>
+            <div class="slider-value"><span id="back-barican-mm">6</span>mm</div>
+          </div>
+          <input type="range" id="slider-back-barican" min="1" max="12" value="6" step="1" oninput="updateMmSlider(this,'back-barican-mm')">
+          <div class="slider-labels"><span>1mm</span><span>6mm</span><span>12mm</span></div>
+        </div>
+      </div>
+      <div id="sub-back-two" class="sub-option" style="display:none;">
+        <div class="sub-title">ツーブロックの長さ</div>
+        <div class="slider-row" style="background:transparent;padding:0;margin:0;border:none;">
+          <div class="slider-header">
+            <div class="slider-title"></div>
+            <div class="slider-value"><span id="back-two-mm">6</span>mm</div>
+          </div>
+          <input type="range" id="slider-back-two" min="1" max="12" value="6" step="1" oninput="updateMmSlider(this,'back-two-mm')">
+          <div class="slider-labels"><span>1mm</span><span>6mm</span><span>12mm</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- カットにかける時間 -->
+  <div class="section">
+    <div class="section-label">カットにかける時間</div>
+    <div class="check-group">
+      <div class="check-row" id="group-time">
+        <div class="check-chip" data-group="time" data-val="おまかせ" onclick="toggleChip(this)">おまかせ</div>
+        <div class="check-chip" data-group="time" data-val="短め" onclick="toggleChip(this)">短め</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 会話 -->
+  <div class="section">
+    <div class="section-label">会話</div>
+    <div class="check-group">
+      <div class="check-row" id="group-talk">
+        <div class="check-chip" data-group="talk" data-val="おまかせ" onclick="toggleTalk(this)">おまかせ</div>
+        <div class="check-chip" data-group="talk" data-val="少なめ" onclick="toggleTalk(this)">少なめ</div>
+        <div class="check-chip" data-group="talk" data-val="多め" onclick="toggleTalk(this)">多め</div>
+      </div>
+      <div id="hobby-wrap" style="display:none; margin-top:10px;">
+        <textarea id="hobby-input" rows="3" placeholder="趣味や興味のあることを教えてください&#10;例：サッカー、映画、旅行、ゲームなど"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- カット以外の要望 -->
+  <div class="section">
+    <div class="section-label">カット以外の要望（複数選択可）</div>
+    <div class="check-group">
+      <div class="check-row">
+        <div class="check-chip multi" data-extra="shampoo" onclick="toggleExtra(this)">シャンプー</div>
+        <div class="check-chip multi" data-extra="kamisori" onclick="toggleExtra(this)">顔剃り</div>
+        <div class="check-chip multi" data-extra="shiraga" onclick="toggleExtra(this)">白髪染め</div>
+        <div class="check-chip multi" data-extra="color" onclick="toggleExtra(this)">カラー</div>
+        <div class="check-chip multi" data-extra="perm" onclick="toggleExtra(this)">パーマ</div>
+        <div class="check-chip multi" data-extra="straight" onclick="toggleExtra(this)">ストレート</div>
+      </div>
+
+      <!-- 顔剃りサブ -->
+      <div id="sub-kamisori" class="sub-option" style="display:none;">
+        <div class="sub-title">顔剃り</div>
+        <div class="check-row">
+          <div class="check-chip" data-group="kamisori" data-val="肌が弱いのでかるめに" onclick="toggleChip(this)">肌が弱いのでかるめに</div>
+          <div class="check-chip" data-group="kamisori" data-val="おまかせ" onclick="toggleChip(this)">おまかせ</div>
+        </div>
+      </div>
+
+      <!-- 白髪染めサブ -->
+      <div id="sub-shiraga" class="sub-option" style="display:none;">
+        <div class="sub-title">白髪染め　明るさ</div>
+        <div class="slider-row" style="background:transparent;padding:0;margin:0;border:none;">
+          <div class="slider-header">
+            <div class="slider-title"></div>
+            <div class="slider-value" id="label-shiraga">自然</div>
+          </div>
+          <input type="range" id="slider-shiraga" min="0" max="4" value="2" step="1" oninput="updateShiraga(this)">
+          <div class="slider-labels"><span>暗め</span><span>自然</span><span>明るめ</span></div>
+        </div>
+      </div>
+
+
+      <!-- パーマサブ -->
+      <div id="sub-perm" class="sub-option" style="display:none;">
+        <div class="sub-title">パーマ</div>
+        <div class="check-row">
+          <div class="check-chip" data-group="perm" data-val="弱め" onclick="toggleChip(this)">弱め</div>
+          <div class="check-chip" data-group="perm" data-val="おまかせ" onclick="toggleChip(this)">おまかせ</div>
+          <div class="check-chip" data-group="perm" data-val="強め" onclick="toggleChip(this)">強め</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- フリーコメント -->
+  <div class="section">
+    <div class="section-label">フリーコメント</div>
+    <textarea id="comment" rows="5" placeholder="例：&#10;・髪の悩み（くせ毛・広がりやすい・ボリューム多め・細い など）&#10;・特に切ってほしいところ&#10;・切ってほしくないところ&#10;・その他要望など"></textarea>
+  </div>
+
+  <!-- Bottom CTA -->
+  <div class="bottom-bar">
+    <button class="cta-btn" onclick="showCard()">スタイリストさんに見せる</button>
+  </div>
+</div>
+
+<!-- ========== SHOW MODE ========== -->
+<div id="show-mode">
+  <div class="show-header">
+    <div class="show-header-title">Hair Style Request</div>
+    <div class="back-btn" onclick="backToEdit()">← 編集に戻る</div>
+  </div>
+  <div class="show-body" id="show-body"></div>
+</div>
+
+<script>
+  const images = [null, null, null, null, null, null];
+
+  function toggleTalk(el) {
+    const group = el.dataset.group;
+    const wasSelected = el.classList.contains('selected');
+    document.querySelectorAll(`[data-group="${group}"]`).forEach(c => c.classList.remove('selected'));
+    if (!wasSelected) el.classList.add('selected');
+    document.getElementById('hobby-wrap').style.display = (!wasSelected && el.dataset.val === '多め') ? 'block' : 'none';
+  }
+
+  function triggerUpload(i) {
+    document.getElementById('file-' + i).click();
+  }
+
+  function handleImage(event, i) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => { images[i] = e.target.result; renderSlot(i); };
+    reader.readAsDataURL(file);
+  }
+
+  function renderSlot(i) {
+    const slot = document.getElementById('slot-' + i);
+    if (images[i]) {
+      slot.classList.add('has-image');
+      slot.innerHTML = `<img src="${images[i]}" alt="参考${i+1}"><div class="remove-btn" onclick="removeImage(event,${i})">×</div>`;
+    } else {
+      slot.classList.remove('has-image');
+      slot.innerHTML = `<div class="add-icon">+</div><input type="file" id="file-${i}" accept="image/*" onchange="handleImage(event,${i})">`;
+    }
+  }
+
+  function removeImage(event, i) {
+    event.stopPropagation();
+    images[i] = null;
+    renderSlot(i);
+  }
+
+  function toggleExtraSlots() {
+    const extra = document.getElementById('extra-slots');
+    const btn = document.getElementById('expand-images-btn');
+    const open = extra.style.display === 'block';
+    extra.style.display = open ? 'none' : 'block';
+    btn.textContent = open ? '＋ 3枚追加' : '－ 閉じる';
+  }
+
+  function toggleChip(el) {
+    const group = el.dataset.group;
+    const wasSelected = el.classList.contains('selected');
+    document.querySelectorAll(`[data-group="${group}"]`).forEach(c => c.classList.remove('selected'));
+    if (!wasSelected) el.classList.add('selected');
+  }
+
+  function getSelected(group) {
+    const el = document.querySelector(`[data-group="${group}"].selected`);
+    return el ? el.dataset.val : null;
+  }
+
+  function toggleSideBack(section, subKey, el) {
+    const wasSelected = el.classList.contains('selected');
+    document.querySelectorAll(`[data-group="${section}"]`).forEach(c => c.classList.remove('selected'));
+    ['hasami','barican','two'].forEach(k => {
+      const sub = document.getElementById(`sub-${section}-${k}`);
+      if (sub) sub.style.display = 'none';
+    });
+    if (!wasSelected) {
+      el.classList.add('selected');
+      const target = document.getElementById(`sub-${section}-${subKey}`);
+      if (target) target.style.display = 'block';
+    }
+  }
+
+  function updateMmSlider(el, labelId) {
+    const v = parseInt(el.value);
+    document.getElementById(labelId).textContent = v;
+    const pct = ((v - 1) / 11 * 100) + '%';
+    el.style.setProperty('--val', pct);
+  }
+  [['slider-side-barican','side-barican-mm'],['slider-side-two','side-two-mm'],
+   ['slider-back-barican','back-barican-mm'],['slider-back-two','back-two-mm']].forEach(([id,lbl]) => {
+    updateMmSlider(document.getElementById(id), lbl);
+  });
+
+  const extraSubMap = { kamisori: 'sub-kamisori', shiraga: 'sub-shiraga', color: 'sub-color', perm: 'sub-perm' };
+  function toggleExtra(el) {
+    el.classList.toggle('selected');
+    const key = el.dataset.extra;
+    if (extraSubMap[key]) {
+      document.getElementById(extraSubMap[key]).style.display = el.classList.contains('selected') ? 'block' : 'none';
+    }
+  }
+
+  const shiragarLabels = ['暗め', 'やや暗め', '自然', 'やや明るめ', '明るめ'];
+  function updateShiraga(el) {
+    const v = parseInt(el.value);
+    document.getElementById('label-shiraga').textContent = shiragarLabels[v];
+    const pct = (v / 4 * 100) + '%';
+    el.style.setProperty('--val', pct);
+  }
+  updateShiraga(document.getElementById('slider-shiraga'));
+
+  function showCard() {
+    const body = document.getElementById('show-body');
+    let html = '';
+
+    const filledImages = images.filter(Boolean);
+    if (filledImages.length > 0) {
+      html += `<div class="show-images count-${filledImages.length}">`;
+      images.forEach((src) => {
+        if (!src) return;
+        html += `<div class="show-img-wrap"><img src="${src}" alt="参考"></div>`;
+      });
+      html += `</div>`;
+    }
+
+    const groups = [
+      { group: 'bang', label: '前髪' },
+      { group: 'time', label: '時間' },
+      { group: 'talk', label: '会話' },
+    ];
+    const selectedChips = groups.map(g => {
+      const v = getSelected(g.group);
+      return v ? { label: g.label, val: v } : null;
+    }).filter(Boolean);
+
+    ['side','back'].forEach(section => {
+      const label = section === 'side' ? 'サイド' : 'バック';
+      const val = getSelected(section);
+      if (!val) return;
+      let detail = val;
+      if (val === 'ハサミでカット') {
+        const len = getSelected(`${section}-len`);
+        if (len) detail += `（${len}）`;
+      } else if (val === 'バリカンで刈り上げ') {
+        detail += `（${document.getElementById(`${section}-barican-mm`).textContent}mm）`;
+      } else if (val === 'ツーブロック') {
+        detail += `（${document.getElementById(`${section}-two-mm`).textContent}mm）`;
+      }
+      selectedChips.push({ label, val: detail });
+    });
+
+
+    if (selectedChips.length > 0) {
+      html += `<div class="show-card"><div class="show-card-title">要望</div><div class="show-chips">`;
+      selectedChips.forEach(c => {
+        html += `<div class="show-chip">${c.label}　${c.val}</div>`;
+      });
+      html += `</div></div>`;
+    }
+
+    const extraLabels = { shampoo:'シャンプー', kamisori:'顔剃り', shiraga:'白髪染め', color:'カラー', perm:'パーマ', straight:'ストレート' };
+    const selectedExtras = Array.from(document.querySelectorAll('.check-chip.multi.selected')).map(el => el.dataset.extra);
+    if (selectedExtras.length > 0) {
+      html += `<div class="show-card"><div class="show-card-title">カット以外の要望</div><div class="show-chips">`;
+      selectedExtras.forEach(key => { html += `<div class="show-chip">${extraLabels[key]}</div>`; });
+      html += `</div>`;
+
+      let details = '';
+      if (selectedExtras.includes('kamisori')) {
+        const v = getSelected('kamisori');
+        if (v) details += `顔剃り　<span>${v}</span><br>`;
+      }
+      if (selectedExtras.includes('shiraga')) {
+        const sv = parseInt(document.getElementById('slider-shiraga').value);
+        details += `白髪染め　<span>${shiragarLabels[sv]}</span><br>`;
+      }
+      if (selectedExtras.includes('perm')) {
+        const pv = getSelected('perm');
+        if (pv) details += `パーマ　<span>${pv}</span><br>`;
+      }
+      if (details) html += `<div class="show-detail" style="margin-top:12px;">${details}</div>`;
+
+      html += `</div>`;
+    }
+
+    const hobby = document.getElementById('hobby-input').value.trim();
+    if (hobby) {
+      html += `<div class="show-card"><div class="show-card-title">趣味・興味</div><div class="show-comment">${escapeHtml(hobby)}</div></div>`;
+    }
+
+    const comment = document.getElementById('comment').value.trim();
+    if (comment) {
+      html += `<div class="show-card"><div class="show-card-title">コメント</div><div class="show-comment">${escapeHtml(comment)}</div></div>`;
+    }
+
+    const talkVal = getSelected('talk');
+    if (!filledImages.length && !selectedChips.length && !comment && !talkVal && !selectedExtras.length) {
+      html = `<div style="padding:60px 20px; text-align:center; color:rgba(255,255,255,0.2); font-size:13px; letter-spacing:0.1em;">
+        内容がまだ入力されていません
+      </div>`;
+    }
+
+    const greeting = `<div style="margin-bottom:20px; padding-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.1);">
+      <div style="font-size:19px; color:rgba(255,255,255,0.92); font-weight:500; line-height:1.7; letter-spacing:0.04em;">
+        本日はよろしくお願いします。<br>
+        <span style="font-size:14px; color:rgba(255,255,255,0.45); font-weight:400;">以下、ご要望をまとめました。</span>
+      </div>
+    </div>`;
+    body.innerHTML = greeting + html;
+    document.getElementById('edit-mode').style.display = 'none';
+    document.getElementById('show-mode').style.display = 'flex';
+    body.scrollTop = 0;
+  }
+
+  function backToEdit() {
+    document.getElementById('show-mode').style.display = 'none';
+    document.getElementById('edit-mode').style.display = 'flex';
+  }
+
+  // ---- 保存・読み込み ----
+  const SAVE_KEY = 'hairstyle-card-v1';
+
+  function saveSettings() {
+    const data = {
+      chips: {},
+      extras: Array.from(document.querySelectorAll('.check-chip.multi.selected')).map(el => el.dataset.extra),
+      sliders: {},
+      comment: document.getElementById('comment').value,
+      hobby: document.getElementById('hobby-input').value,
+      images: images.slice(),
+    };
+    ['bang','side','side-len','back','back-len','time','talk','kamisori','perm'].forEach(g => {
+      data.chips[g] = getSelected(g);
+    });
+    ['slider-side-barican','slider-side-two','slider-back-barican','slider-back-two','slider-shiraga'].forEach(id => {
+      data.sliders[id] = document.getElementById(id).value;
+    });
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    showToast('保存しました');
+  }
+
+  function loadSettings() {
+    let data;
+    try { data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch(e) { return; }
+    if (!data) return;
+
+    // chips
+    const sideBackMap = { 'ハサミでカット':'hasami', 'バリカンで刈り上げ':'barican', 'ツーブロック':'two', '画像を参照':'img' };
+    Object.entries(data.chips || {}).forEach(([group, val]) => {
+      if (!val) return;
+      const el = document.querySelector(`[data-group="${group}"][data-val="${CSS.escape(val)}"]`)
+               || Array.from(document.querySelectorAll(`[data-group="${group}"]`)).find(e => e.dataset.val === val);
+      if (!el) return;
+      if (group === 'side' || group === 'back') {
+        toggleSideBack(group, sideBackMap[val], el);
+      } else if (group === 'talk') {
+        toggleTalk(el);
+      } else {
+        toggleChip(el);
+      }
+    });
+
+    // extras
+    (data.extras || []).forEach(key => {
+      const el = document.querySelector(`.check-chip.multi[data-extra="${key}"]`);
+      if (el) toggleExtra(el);
+    });
+
+    // sliders
+    Object.entries(data.sliders || {}).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = val;
+      if (id === 'slider-shiraga') updateShiraga(el);
+      else {
+        const labelId = id.replace('slider-', '') + '-mm';
+        updateMmSlider(el, labelId);
+      }
+    });
+
+    // text
+    if (data.comment) document.getElementById('comment').value = data.comment;
+    if (data.hobby)   document.getElementById('hobby-input').value = data.hobby;
+
+    // images
+    (data.images || []).forEach((src, i) => {
+      if (src) { images[i] = src; renderSlot(i); }
+    });
+    if (images[3] || images[4] || images[5]) {
+      document.getElementById('extra-slots').style.display = 'block';
+      document.getElementById('expand-images-btn').textContent = '－ 閉じる';
+    }
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // ページ読み込み時に自動復元
+  window.addEventListener('load', loadSettings);
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>
